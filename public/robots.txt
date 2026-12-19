@@ -1,0 +1,4 @@
+User-agent: *
+# Search URLs never end and each one queries the database; work pages stay open
+Disallow: /api/
+Disallow: /*?

@@ -1,0 +1,10 @@
+---
+import NotFound from '../components/NotFound.astro'
+import Base from '../layouts/Base.astro'
+
+Astro.response.status = 404
+---
+
+<Base title="ページが見つかりません" noindex>
+  <NotFound />
+</Base>

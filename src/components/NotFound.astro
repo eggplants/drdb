@@ -1,0 +1,22 @@
+---
+interface Props {
+  message?: string
+}
+
+const { message = 'お探しのページは見つかりませんでした。' } = Astro.props
+---
+
+<section class="not-found">
+  <h1>ページが見つかりません</h1>
+  <p>{message}</p>
+  <p>
+    <a href="/">作品を検索する</a>
+  </p>
+</section>
+
+<style>
+  .not-found {
+    padding-block: 3rem;
+    text-align: center;
+  }
+</style>

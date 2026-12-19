@@ -1,0 +1,359 @@
+---
+import { Image } from 'astro:assets'
+import NotFound from '../../components/NotFound.astro'
+import Base from '../../layouts/Base.astro'
+import { DLSITE_BANNER, dlsiteLink } from '../../lib/dlsite'
+import { formatDate, formatNumber, formatRating, formatYen } from '../../lib/format'
+import { searchFor } from '../../lib/search-params'
+import { chobitEmbeds } from '../../server/chobit'
+import { AGE_LABELS, CREATOR_LABELS, CREATOR_ROLES } from '../../server/constants'
+import { db } from '../../server/context'
+import { getWork } from '../../server/repository'
+import { WorkIdParam } from '../../server/schemas'
+import { searchableTerms } from '../../server/search-index'
+
+const id = WorkIdParam.safeParse(Astro.params)
+// DLsite is asked for the trial players while D1 is read, not after
+const [work, players] = id.success
+  ? await Promise.all([getWork(db(), id.data.id), chobitEmbeds(id.data.id)])
+  : [null, []]
+if (!work) Astro.response.status = 404
+
+const dlsite = work ? dlsiteLink(work.product_id, work.site_id) : ''
+const discounted =
+  work?.official_price !== null &&
+  work?.official_price !== undefined &&
+  work.price !== null &&
+  work.price < work.official_price
+// A search for the terms of a name; none for a name of one-character terms
+// alone, which a keyword cannot hold
+const keywordLink = (name: string) => {
+  const terms = searchableTerms(name)
+  return terms ? searchFor('q', terms) : undefined
+}
+// Voice actors are listed with the facts, under their own filter; the other
+// names are found by keyword
+const credits = work
+  ? CREATOR_ROLES.filter(role => role !== 'voice_actor' && work.creators[role].length > 0).map(
+      role => ({
+        role,
+        names: work.creators[role].map(name => ({ name, href: keywordLink(name) })),
+      }),
+    )
+  : []
+const seriesLink = work?.series ? keywordLink(work.series) : undefined
+---
+
+{work ? (
+  <Base title={work.work_name} description={work.description ?? undefined}>
+    <article class="work">
+      <header>
+        <p class="muted">
+          <a href="/">検索</a> / {work.product_id}
+        </p>
+        <h1>{work.work_name}</h1>
+      </header>
+
+      <div class="overview">
+        {work.work_image && (
+          <a class="cover" href={dlsite} rel="sponsored">
+            <Image
+              src={work.work_image}
+              alt="DLsite の作品ページ"
+              width={560}
+              height={420}
+              referrerpolicy="no-referrer"
+              priority
+            />
+          </a>
+        )}
+
+        <dl class="facts">
+          <dt>サークル</dt>
+          <dd>
+            {work.maker_id ? (
+              <a href={searchFor('maker_id', work.maker_id)}>{work.circle ?? work.maker_id}</a>
+            ) : (
+              (work.circle ?? '—')
+            )}
+          </dd>
+          {work.creators.voice_actor.length > 0 && (
+            <>
+              <dt>声優</dt>
+              <dd>
+                {work.creators.voice_actor.map((name, i) => (
+                  <>
+                    {i > 0 && ' / '}
+                    <a href={searchFor('voice_actor', name)}>{name}</a>
+                  </>
+                ))}
+              </dd>
+            </>
+          )}
+          <dt>発売日</dt>
+          <dd>{formatDate(work.regist_date)}</dd>
+          <dt>年齢区分</dt>
+          <dd>{work.age_category ? AGE_LABELS[work.age_category] : '—'}</dd>
+          <dt>価格</dt>
+          <dd>
+            {formatYen(work.price)}
+            {discounted && (
+              <span class="muted">
+                （定価 <s>{formatYen(work.official_price)}</s>、{work.discount_rate}% OFF）
+              </span>
+            )}
+          </dd>
+          <dt>DL 数</dt>
+          <dd>{formatNumber(work.dl_count)}</dd>
+          <dt>評価</dt>
+          <dd>{formatRating(work.rate_average, work.rate_count)}</dd>
+          <dt>レビュー</dt>
+          <dd>{formatNumber(work.review_count)} 件</dd>
+          {work.reviews.length > 0 && (
+            <>
+              <dt>同人音声の部屋</dt>
+              <dd>
+                {work.reviews.map((review, i) => (
+                  <>
+                    {i > 0 && ' / '}
+                    <a href={review.url} target="_blank" rel="noopener">
+                      <span class="visually-hidden">レビュー記事（新しいタブで開きます）: </span>
+                      {review.rating === null ? '点数なし' : `${review.rating} / 10 点`}
+                    </a>
+                  </>
+                ))}
+              </dd>
+            </>
+          )}
+          <dt>お気に入り</dt>
+          <dd>{formatNumber(work.wishlist_count)}</dd>
+          {work.series && (
+            <>
+              <dt>シリーズ</dt>
+              <dd>{seriesLink ? <a href={seriesLink}>{work.series}</a> : work.series}</dd>
+            </>
+          )}
+          {work.file_formats.length > 0 && (
+            <>
+              <dt>ファイル形式</dt>
+              <dd>{work.file_formats.join(' / ')}</dd>
+            </>
+          )}
+          {work.file_size && (
+            <>
+              <dt>ファイル容量</dt>
+              <dd>{work.file_size}</dd>
+            </>
+          )}
+          {work.events.length > 0 && (
+            <>
+              <dt>イベント</dt>
+              <dd>{work.events.join(' / ')}</dd>
+            </>
+          )}
+        </dl>
+      </div>
+
+      {work.description && <p class="description">{work.description}</p>}
+
+      {players.length > 0 && (
+        <section aria-labelledby="trial-heading">
+          <h2 id="trial-heading">試聴</h2>
+          {players.map((player, i) => (
+            <iframe
+              class="player"
+              src={player.url}
+              width={player.width}
+              height={player.height}
+              style={{ maxWidth: `${player.width}px` }}
+              title={players.length > 1 ? `chobit の試聴 ${i + 1}` : 'chobit の試聴'}
+              loading="lazy"
+              allowfullscreen
+            />
+          ))}
+        </section>
+      )}
+
+      {work.genres.length > 0 && (
+        <section aria-labelledby="genres-heading">
+          <h2 id="genres-heading">タグ</h2>
+          <ul class="chips">
+            {work.genres.map(genre => (
+              <li>
+                <a class="chip" href={searchFor('genre', genre)}>
+                  {genre}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {credits.length > 0 && (
+        <section aria-labelledby="credits-heading">
+          <h2 id="credits-heading">クレジット</h2>
+          <dl class="credits">
+            {credits.map(credit => (
+              <>
+                <dt>{CREATOR_LABELS[credit.role]}</dt>
+                <dd>
+                  {credit.names.map(({ name, href }, i) => (
+                    <>
+                      {i > 0 && ' / '}
+                      {href ? <a href={href}>{name}</a> : name}
+                    </>
+                  ))}
+                </dd>
+              </>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {work.sample_images.length > 0 && (
+        <section aria-labelledby="samples-heading">
+          <h2 id="samples-heading">サンプル画像</h2>
+          <ul class="samples">
+            {work.sample_images.map((url, i) => (
+              <li>
+                <a href={url} referrerpolicy="no-referrer">
+                  <Image
+                    src={url}
+                    alt={`サンプル画像 ${i + 1}`}
+                    width={560}
+                    height={420}
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <footer class="links">
+        <a class="dlsite" href={dlsite} rel="sponsored">
+          {/* The text names the link: the banner adds nothing for a screen reader */}
+          <Image src={DLSITE_BANNER} alt="" width={200} height={40} referrerpolicy="no-referrer" />
+          DLsite の作品ページはこちら
+        </a>
+      </footer>
+    </article>
+  </Base>
+) : (
+  <Base title="作品が見つかりません" noindex>
+    <NotFound message={`作品 ${Astro.params.id ?? ''} は収録されていません。`} />
+  </Base>
+)}
+
+<style>
+  .work header h1 {
+    margin-block: 0.25rem;
+    font-size: clamp(1.375rem, 1rem + 1.5vw, 2rem);
+  }
+
+  .work header p {
+    margin: 0;
+  }
+
+  .overview {
+    display: grid;
+    gap: 1.5rem;
+    margin-block: 1.5rem;
+  }
+
+  @media (width >= 48rem) {
+    .overview {
+      grid-template-columns: minmax(0, 560px) 1fr;
+      align-items: start;
+    }
+  }
+
+  .cover {
+    display: block;
+  }
+
+  .overview img {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius);
+  }
+
+  .facts,
+  .credits {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.375rem 1.25rem;
+    margin: 0;
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .description {
+    max-width: 48rem;
+    white-space: pre-line;
+  }
+
+  section {
+    margin-block-start: 2rem;
+  }
+
+  section h2 {
+    margin-block: 0 0.75rem;
+    font-size: 1.125rem;
+  }
+
+  /* As wide as the page allows, up to the player's own width */
+  .player {
+    display: block;
+    width: 100%;
+    border: 0;
+  }
+
+  .player + .player {
+    margin-block-start: 0.75rem;
+  }
+
+  .samples {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .samples img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--chip);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1.5rem;
+    margin-block-start: 2rem;
+  }
+
+  /* The text sits right under the banner, inside the same link */
+  .dlsite {
+    display: inline-grid;
+    justify-items: start;
+  }
+
+  .dlsite img {
+    display: block;
+  }
+</style>

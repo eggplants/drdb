@@ -1,0 +1,5 @@
+# Deployed by APM from apm.yml (`mise run apm:sync`); collapsed in diffs
+.claude/skills/** linguist-generated=true
+.mcp.json linguist-generated=true
+apm.lock.yaml linguist-generated=true
+bun.lock linguist-generated=true

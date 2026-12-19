@@ -1,0 +1,34 @@
+# Dependencies and build output
+node_modules
+dist
+.astro
+# Build output, generated types (`cf workers types`) and local D1 state
+.cloudflare
+
+# Database snapshot and serving tables (`mise run db:build`)
+.data
+*.db
+*.db-shm
+*.db-wal
+*.db.zip
+
+# Logs
+*.log
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.swp
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# AI agent worktrees and APM's package cache
+.claude/worktrees/
+apm_modules/
+
+coverage/

@@ -1,0 +1,38 @@
+{
+  "name": "drdb",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typegen": "cf workers types && astro sync",
+    "check": "tsc --noEmit --runExternalCode",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "knip": "knip",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "15.0.0-beta.6",
+    "@hono/swagger-ui": "^0.6.3",
+    "@hono/zod-openapi": "^1.6.4",
+    "astro": "^7.5.0",
+    "hono": "^5.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/compiler-rs": "^0.6.0",
+    "@astrojs/ts-content-mapper": "^0.2.1",
+    "@types/bun": "^1.4.5",
+    "cf": "^1.1.0",
+    "knip": "^6.55.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "^7.1.1-rc"
+  }
+}
