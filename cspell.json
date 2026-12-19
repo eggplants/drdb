@@ -1,0 +1,38 @@
+{
+  "language": "en_US",
+  "words": [
+    "astrojs",
+    "cfoat",
+    "cooldown",
+    "denormalizes",
+    "dlsite",
+    "dojinvoice",
+    "drdb",
+    "egpl",
+    "ghalint",
+    "knip",
+    "maniax",
+    "NFKC",
+    "oxfmt",
+    "oxlint",
+    "pinact",
+    "tsgolint",
+    "typegen",
+    "workerd"
+  ],
+  "dictionaries": ["companies", "css", "html", "markdown", "misc", "npm", "softwareTerms"],
+  "ignorePaths": [
+    ".gitignore",
+    "cspell.json",
+    "bun.lock",
+    "tests/**",
+    "*.astro",
+    ".claude/skills/**",
+    "apm.lock.yaml"
+  ],
+  "ignoreRegExpList": ["[\\u3000-\\u9fff\\uff00-\\uffef]+"],
+  "features": {
+    "weighted-suggestions": true
+  },
+  "useGitignore": true
+}

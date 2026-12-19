@@ -1,0 +1,4 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["src/fetch.ts", "cloudflare.config.ts", "scripts/*.ts"]
+}

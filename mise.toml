@@ -1,0 +1,144 @@
+[settings]
+minimum_release_age = "7d"
+
+[tools]
+apm = "latest"
+bun = "1.4"
+ghalint = "latest"
+"github:microsoft/apm" = "latest"
+node = "24"
+"npm:cf" = "1"
+pinact = "latest"
+
+[env]
+CLAUDECODE = "1"
+_.file = ".env"
+
+[tasks.install]
+description = "Install dependencies"
+run = "bun install --frozen-lockfile"
+
+[tasks.typegen]
+description = "Generate the Worker's types (bindings and runtime) from cloudflare.config.ts, and Astro's"
+run = "bun run typegen"
+
+[tasks.dev]
+description = "Run the dev server on workerd with the local D1 database"
+run = "bun run dev"
+
+[tasks.build]
+description = "Build the Worker"
+run = "bun run build"
+
+[tasks.test]
+description = "Run the tests"
+run = "bun test"
+
+[tasks.fmt]
+description = "Format"
+run = "bun run fmt"
+
+[tasks."fmt:check"]
+description = "Check formatting"
+run = "bun run fmt:check"
+
+[tasks.lint]
+description = "Lint, with type-aware rules"
+depends = ["typegen"]
+run = "bun run lint"
+
+[tasks.check]
+description = "Type check, .astro files included"
+depends = ["typegen"]
+run = "bun run check"
+
+[tasks.knip]
+description = "Find unused files, exports and dependencies"
+run = "bun run knip"
+
+[tasks.ghalint]
+description = "Lint the GitHub Actions workflows"
+run = "ghalint run"
+
+[tasks.pin]
+description = "Pin GitHub Actions to commit SHAs"
+run = "pinact run -u -min-age 7"
+
+[tasks."apm:sync"]
+description = "Deploy the skills and MCP servers in apm.yml, updating apm.lock.yaml"
+run = "apm install"
+
+[tasks."apm:install"]
+description = "Restore the skills and MCP servers pinned in apm.lock.yaml"
+run = "apm install --frozen"
+
+[tasks."apm:update"]
+description = "Move the skills to their latest commits"
+run = "apm update --yes"
+
+[tasks."apm:audit"]
+description = "Check that the deployed skills and MCP servers match apm.lock.yaml"
+run = "apm audit --ci"
+
+[tasks.pre-commit]
+description = "Format, then run every check"
+depends = ["fmt", "lint", "check", "knip", "ghalint", "apm:audit", "test"]
+
+[tasks.ci]
+description = "Run every check without changing files"
+depends = ["fmt:check", "lint", "check", "knip", "ghalint", "apm:audit", "test", "build"]
+
+[tasks."db:fetch"]
+description = "Download the latest dojinvoice_db and doonroom_db snapshots into .data"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p .data
+for name in dojinvoice doonroom; do
+  curl -fL --retry 3 -o ".data/${name}.db.zip" \
+    "https://github.com/eggplants/${name}_db/releases/download/v0.0.0/${name}.db.zip"
+  unzip -o ".data/${name}.db.zip" "${name}.db" -d .data
+done
+'''
+
+[tasks."db:build"]
+description = "Build the serving tables and their D1 SQL from the snapshot"
+sources = [
+  "scripts/lib/*.ts",
+  ".data/dojinvoice.db",
+  ".data/doonroom.db",
+  "scripts/build-db.ts",
+  "src/server/search-index.ts",
+  "src/server/serving-schema.ts",
+]
+outputs = [".data/drdb.sqlite"]
+run = "bun scripts/build-db.ts"
+
+[tasks."db:seed-local"]
+description = "Load the serving tables into the local D1 database"
+depends = ["db:build"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+id="$(bun -e "console.log((await import('./cloudflare.config.ts')).DATABASE_ID)")"
+# Every part runs again: the bookkeeping table is dropped first
+cf d1 raw "${id}" --local --sql "DROP TABLE IF EXISTS drdb_seed" > /dev/null
+cf d1 migrations apply "${id}" --local --dir .data/d1 --table drdb_seed
+'''
+
+[tasks."db:import"]
+description = "Load the serving tables into the remote D1 database"
+depends = ["db:build"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+CLOUDFLARE_API_TOKEN="$(scripts/cf-token.sh)" bun scripts/d1-import.ts
+'''
+
+[tasks.deploy]
+description = "Build and deploy the Worker"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+CLOUDFLARE_API_TOKEN="$(scripts/cf-token.sh)" cf deploy
+'''

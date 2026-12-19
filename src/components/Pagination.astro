@@ -1,0 +1,97 @@
+---
+import { withPage } from '../lib/search-params'
+import { LIMITS } from '../server/constants'
+
+interface Props {
+  params: URLSearchParams
+  page: number
+  pages: number
+}
+
+const { params, page } = Astro.props
+const pages = Math.min(Astro.props.pages, LIMITS.page)
+
+/** The first and last pages, and two on each side of the current one. */
+const shown = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, pages])]
+  .filter(p => p >= 1 && p <= pages)
+  .toSorted((a, b) => a - b)
+---
+
+{pages > 1 && (
+  <nav class="pagination" aria-label="ページ">
+    <ul>
+      <li>
+        {page > 1 ? (
+          <a href={withPage(params, page - 1)} rel="prev">
+            前へ
+          </a>
+        ) : (
+          <span aria-disabled="true">前へ</span>
+        )}
+      </li>
+      {shown.map((p, i) => (
+        <>
+          {i > 0 && p - (shown[i - 1] ?? p) > 1 && <li aria-hidden="true">…</li>}
+          <li>
+            {p === page ? (
+              <a href={withPage(params, p)} aria-current="page">
+                {p}
+              </a>
+            ) : (
+              <a href={withPage(params, p)}>{p}</a>
+            )}
+          </li>
+        </>
+      ))}
+      <li>
+        {page < pages ? (
+          <a href={withPage(params, page + 1)} rel="next">
+            次へ
+          </a>
+        ) : (
+          <span aria-disabled="true">次へ</span>
+        )}
+      </li>
+    </ul>
+  </nav>
+)}
+
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem;
+    margin: 2rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a,
+  span,
+  li[aria-hidden] {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--radius);
+  }
+
+  a {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    text-decoration: none;
+  }
+
+  a[aria-current='page'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  span[aria-disabled] {
+    color: var(--muted);
+  }
+</style>

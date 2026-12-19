@@ -1,0 +1,78 @@
+---
+import '../styles/global.css'
+
+interface Props {
+  title?: string
+  description?: string
+  /** Keeps search result pages, whose URLs never end, out of search engines. */
+  noindex?: boolean
+}
+
+const {
+  title,
+  description = 'DLsite の同人音声作品を、複数のタグや声優で検索できるデータベースです。',
+  noindex = false,
+} = Astro.props
+const fullTitle = title ? `${title} | drdb` : 'drdb: 同人音声作品データベース'
+// Shared links name the public site, whatever host served the page
+const pageUrl = new URL(`${Astro.url.pathname}${Astro.url.search}`, Astro.site)
+const imageUrl = new URL('/og-image.png', Astro.site)
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#5b3fc4" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:creator" content="@egpl0" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="drdb" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={pageUrl.href} />
+    <meta property="og:image" content={imageUrl.href} />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="drdb のアイコン" />
+    <link rel="preconnect" href="https://img.dlsite.jp" />
+  </head>
+  <body>
+    <header class="site-header">
+      <p>
+        <a class="brand" href="/">
+          <img src="/favicon.svg" alt="" width="32" height="32" />
+          drdb
+        </a>
+        <span class="tagline">同人音声作品データベース</span>
+      </p>
+      {
+        // The API's documents are served in development only (src/fetch.ts)
+        import.meta.env.DEV && (
+          <nav aria-label="サイト">
+            <ul>
+              <li>
+                <a href="/api/docs">API</a>
+              </li>
+            </ul>
+          </nav>
+        )
+      }
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>
+        アフィリエイトリンクを含みます。作品情報と画像の権利は各サークル様と DLsite に帰属します。
+      </p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,218 @@
+---
+import { Image } from 'astro:assets'
+import { formatDate, formatNumber, formatRating, formatYen, thumbnailSrcset } from '../lib/format'
+import { searchFor } from '../lib/search-params'
+import { AGE_LABELS } from '../server/constants'
+import type { WorkSummary } from '../server/schemas'
+
+interface Props {
+  work: WorkSummary
+  /**
+   * The first card's image is the page's largest paint: it loads at once.
+   * The others load lazily, as where the fold falls depends on the window
+   * and the view, and lazy images also get `sizes="auto"`.
+   */
+  priority?: boolean
+}
+
+const { work, priority = false } = Astro.props
+const discounted = work.discount_rate !== null && work.discount_rate > 0
+---
+
+<article class="card">
+  {work.work_image && (
+    <Image
+      src={work.work_image}
+      srcset={thumbnailSrcset(work.work_image)}
+      sizes="auto, (min-width: 40rem) 18rem, 100vw"
+      alt=""
+      width={560}
+      height={420}
+      referrerpolicy="no-referrer"
+      priority={priority}
+    />
+  )}
+  <h2>
+    <a class="card-link" href={`/works/${work.product_id}`}>
+      {work.work_name}
+    </a>
+  </h2>
+  <div>
+    <p class="byline">
+      <span>{work.circle ?? work.maker_id ?? '—'}</span>
+      <span class="muted">{formatDate(work.regist_date)}</span>
+      {work.age_category && (
+        <span class={`age age-${work.age_category}`}>{AGE_LABELS[work.age_category]}</span>
+      )}
+    </p>
+    <p class="numbers">
+      <span>
+        {formatYen(work.price)}
+        {discounted && <span class="discount">{work.discount_rate}% OFF</span>}
+      </span>
+      <span>
+        <span class="muted">DL</span> {formatNumber(work.dl_count)}
+      </span>
+      <span>
+        <span class="muted">評価</span> {formatRating(work.rate_average, work.rate_count)}
+      </span>
+    </p>
+    {work.voice_actors.length > 0 && (
+      <p class="voices">
+        <span class="muted">声優</span>{' '}
+        {work.voice_actors.map((name, i) => (
+          <>
+            {i > 0 && ' / '}
+            <a href={searchFor('voice_actor', name)}>{name}</a>
+          </>
+        ))}
+      </p>
+    )}
+    {work.genres.length > 0 && (
+      <ul class="chips" aria-label="タグ">
+        {work.genres.map(genre => (
+          <li>
+            <a class="chip" href={searchFor('genre', genre)}>
+              {genre}
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+</article>
+
+<style>
+  .card {
+    position: relative;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    gap: 0.5rem;
+    padding-block-end: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+
+    /* Without an image the first row stays empty, so neighbours still line up */
+    &:not(:has(> img)) {
+      padding-block-start: 1rem;
+    }
+
+    &:has(a.card-link:hover) {
+      border-color: var(--accent);
+    }
+
+    &:has(a.card-link:focus-visible) {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Tags and names stay clickable above the link that covers the card */
+    a:not(.card-link) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: var(--chip);
+  }
+
+  h2,
+  .card > div {
+    margin: 0;
+    padding-inline: 1rem;
+  }
+
+  h2 {
+    grid-row: 2;
+    font-size: 1rem;
+  }
+
+  .card > div {
+    grid-row: 3;
+  }
+
+  .card-link {
+    color: inherit;
+    text-decoration: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  p {
+    margin: 0 0 0.375rem;
+    font-size: 0.875rem;
+  }
+
+  .byline,
+  .numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .discount {
+    margin-inline-start: 0.25rem;
+    color: var(--exclude-text);
+    font-weight: 600;
+  }
+
+  .age {
+    padding: 0 0.375rem;
+    border: 1px solid currentColor;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+  }
+
+  .age-r18 {
+    color: var(--exclude-text);
+  }
+
+  .chips {
+    margin-block-start: 0.5rem;
+  }
+
+  /* The list view (the search page's toggle): the image beside the text */
+  :global(html[data-view='list']) .card {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: clamp(6rem, 22%, 10rem) minmax(0, 1fr);
+    grid-row: auto;
+    gap: 0.25rem 1rem;
+    padding: 0.75rem;
+  }
+
+  :global(html[data-view='list']) .card img {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    border-radius: calc(var(--radius) / 2);
+  }
+
+  :global(html[data-view='list']) .card h2,
+  :global(html[data-view='list']) .card > div {
+    grid-column: 2;
+    padding-inline: 0;
+  }
+
+  :global(html[data-view='list']) .card h2 {
+    grid-row: 1;
+  }
+
+  :global(html[data-view='list']) .card > div {
+    grid-row: 2;
+  }
+</style>

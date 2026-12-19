@@ -1,0 +1,35 @@
+# Agent skills and MCP servers for this repository, deployed by APM
+# (https://github.com/microsoft/apm) into .claude/skills/ and .mcp.json.
+# Change this file, then run `mise run apm:sync`; commit what it writes.
+name: drdb
+version: 0.0.0
+description: Skills and MCP servers for coding agents working on drdb
+targets: [claude]
+dependencies:
+  apm:
+    # https://developers.cloudflare.com/agent-setup/claude-code/ — the skills
+    # this Worker needs, rather than the whole plugin. cloudflare/skills is an
+    # Agent Plugins package, which APM deploys to Claude Code only skill by
+    # skill (`path:`).
+    - git: cloudflare/skills
+      path: skills/cf-cli
+    - git: cloudflare/skills
+      path: skills/cloudflare
+    - git: cloudflare/skills
+      path: skills/frameworks-on-cloudflare
+    - git: cloudflare/skills
+      path: skills/workers-best-practices
+    - git: cloudflare/skills
+      path: skills/workers-development
+    # https://hono.dev/docs/agents/
+    - git: honojs/skills
+      path: skills/hono
+  mcp:
+    - name: cloudflare-docs
+      registry: false
+      transport: http
+      url: https://docs.mcp.cloudflare.com/mcp
+    - name: astro-docs
+      registry: false
+      transport: http
+      url: https://mcp.docs.astro.build/mcp

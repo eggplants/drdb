@@ -1,0 +1,952 @@
+---
+import Pagination from '../components/Pagination.astro'
+import WorkCard from '../components/WorkCard.astro'
+import Base from '../layouts/Base.astro'
+import { formatNumber } from '../lib/format'
+import { toQueryObject, withPage, withValue, withoutValue } from '../lib/search-params'
+import {
+  AGE_CATEGORIES,
+  AGE_LABELS,
+  LIMITS,
+  REVIEW_RATING,
+  SEARCH_CAPS,
+  SEARCH_RATE,
+  SORT_LABELS,
+  SORTS,
+} from '../server/constants'
+import { db, searchLimiter } from '../server/context'
+import { isEmptyFilter, listGenres, planWorks, searchWorks, workFacets } from '../server/repository'
+import { WorkSearchQuery } from '../server/schemas'
+import { MIN_TERM_LENGTH } from '../server/search-index'
+import { admitSearch } from '../server/search-limit'
+
+/** 同人音声の部屋, the blog of the review articles. */
+const DOONROOM_URL = 'https://doonroom.blog.jp/'
+const FACET_LIMIT = 20
+const PER_PAGE_OPTIONS = [20, 50, 100]
+const RATINGS = Array.from(
+  { length: REVIEW_RATING.max - REVIEW_RATING.min + 1 },
+  (_, i) => REVIEW_RATING.min + i,
+)
+
+const params = Astro.url.searchParams
+const parsed = WorkSearchQuery.safeParse(toQueryObject(params))
+if (!parsed.success) Astro.response.status = 400
+const search = parsed.success ? parsed.data : WorkSearchQuery.parse({})
+/** What was typed into a field, kept in the form when the search was refused. */
+const typed = (key: string) => (parsed.success ? undefined : (params.get(key) ?? undefined))
+/** Space-separated terms, none shorter than `hasShortTerm` allows. */
+const TERM = `\\S{${MIN_TERM_LENGTH},}`
+const TERMS_PATTERN = `\\s*(${TERM}(\\s+${TERM})*)?\\s*`
+const TERMS_TITLE = `${MIN_TERM_LENGTH} 文字以上の語で入力してください`
+
+// A client past its rate of searches gets the form back, without results
+const refused = parsed.success && !(await admitSearch(searchLimiter(), Astro.request))
+if (refused) {
+  Astro.response.status = 429
+  Astro.response.headers.set('Retry-After', String(SEARCH_RATE.period))
+}
+const searching = parsed.success && !refused
+
+const database = db()
+// The works and their facets share what narrows the search, which is then read once
+const planned = searching ? planWorks(database, search) : undefined
+const [result, facets, genreOptions] = await Promise.all([
+  searching ? searchWorks(database, search, SEARCH_CAPS, planned) : undefined,
+  searching ? workFacets(database, search, FACET_LIMIT, SEARCH_CAPS, planned) : undefined,
+  listGenres(database, { limit: LIMITS.list }),
+])
+
+const filtered = !isEmptyFilter(search)
+const advanced =
+  (search.exclude_genre?.length ?? 0) > 0 ||
+  (search.voice_actor?.length ?? 0) > 0 ||
+  (search.age?.length ?? 0) > 0 ||
+  search.min_price !== undefined ||
+  search.max_price !== undefined ||
+  search.released_from !== undefined ||
+  search.released_to !== undefined ||
+  search.reviewed === true ||
+  (search.review_q ?? typed('review_q')) !== undefined ||
+  search.min_review_rating !== undefined ||
+  search.max_review_rating !== undefined ||
+  search.per_page !== 20
+const first = result ? (result.page - 1) * result.per_page + 1 : 0
+const last = result ? first + result.items.length - 1 : 0
+---
+
+<Base title={filtered ? '検索結果' : undefined} noindex={params.size > 0}>
+  <h1 class="visually-hidden">同人音声作品を検索</h1>
+  {/* Shows the results as a list from the start if that view was chosen last (the toggle below) */}
+  <script is:inline>
+    try {
+      if (localStorage.getItem('drdb-view') === 'list')
+        document.documentElement.dataset.view = 'list'
+    } catch {}
+  </script>
+
+  <search>
+    <form action="/" method="get" class="search-form" id="search-form">
+      <div class="field keyword">
+        <label for="q">キーワード</label>
+        <input
+          type="search"
+          id="q"
+          name="q"
+          value={search.q ?? typed('q')}
+          maxlength={LIMITS.query}
+          pattern={TERMS_PATTERN}
+          title={TERMS_TITLE}
+          placeholder="作品名、サークル、声優、作品 ID（RJ…）"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="search"
+        />
+      </div>
+
+      {(search.circle || search.maker_id) && (
+        <p class="scope">
+          {search.circle && (
+            <span class="chip">
+              <input type="hidden" name="circle" value={search.circle} />
+              サークル: {search.circle}
+              <a class="remove" href={withoutValue(params, 'circle', search.circle)}>
+                ×<span class="visually-hidden">（サークルの条件を外す）</span>
+              </a>
+            </span>
+          )}
+          {search.maker_id && (
+            <span class="chip">
+              <input type="hidden" name="maker_id" value={search.maker_id} />
+              サークル ID: {search.maker_id}
+              <a class="remove" href={withoutValue(params, 'maker_id', search.maker_id)}>
+                ×<span class="visually-hidden">（サークル ID の条件を外す）</span>
+              </a>
+            </span>
+          )}
+        </p>
+      )}
+      <fieldset class="tags">
+        <legend>タグ</legend>
+        {(search.genre?.length ?? 0) > 0 && (
+          <ul class="chips">
+            {search.genre?.map(genre => (
+              <li class="chip">
+                <input type="hidden" name="genre" value={genre} />
+                {genre}
+                <a class="remove" href={withoutValue(params, 'genre', genre)}>
+                  ×<span class="visually-hidden">（{genre} を外す）</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div class="add">
+          <label for="genre-add" class="visually-hidden">
+            タグを追加
+          </label>
+          <input
+            id="genre-add"
+            name="genre"
+            list="genre-options"
+            maxlength="100"
+            autocomplete="off"
+            aria-describedby="genre-hint"
+          />
+        </div>
+        <div class="modes">
+          <span>
+            <input
+              type="radio"
+              id="genre-mode-and"
+              name="genre_mode"
+              value="and"
+              checked={search.genre_mode === 'and'}
+            />
+            <label for="genre-mode-and">すべて含む</label>
+          </span>
+          <span>
+            <input
+              type="radio"
+              id="genre-mode-or"
+              name="genre_mode"
+              value="or"
+              checked={search.genre_mode === 'or'}
+            />
+            <label for="genre-mode-or">いずれかを含む</label>
+          </span>
+        </div>
+        <p id="genre-hint" class="hint muted">
+          下の候補や作品のタグからも追加できます
+        </p>
+      </fieldset>
+
+      <details class="advanced" open={advanced}>
+        <summary>詳細条件</summary>
+        <div class="advanced-fields">
+          <fieldset>
+            <legend>除外するタグ</legend>
+            {(search.exclude_genre?.length ?? 0) > 0 && (
+              <ul class="chips">
+                {search.exclude_genre?.map(genre => (
+                  <li class="chip exclude">
+                    <input type="hidden" name="exclude_genre" value={genre} />
+                    {genre}
+                    <a class="remove" href={withoutValue(params, 'exclude_genre', genre)}>
+                      ×<span class="visually-hidden">（{genre} の除外をやめる）</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label for="exclude-add" class="visually-hidden">
+              除外するタグを追加
+            </label>
+            <input
+              id="exclude-add"
+              name="exclude_genre"
+              list="genre-options"
+              maxlength="100"
+              autocomplete="off"
+            />
+          </fieldset>
+
+          <fieldset>
+            <legend>声優（すべて出演）</legend>
+            {(search.voice_actor?.length ?? 0) > 0 && (
+              <ul class="chips">
+                {search.voice_actor?.map(name => (
+                  <li class="chip">
+                    <input type="hidden" name="voice_actor" value={name} />
+                    {name}
+                    <a class="remove" href={withoutValue(params, 'voice_actor', name)}>
+                      ×<span class="visually-hidden">（{name} を外す）</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label for="voice-actor-add" class="visually-hidden">
+              声優を追加
+            </label>
+            <input
+              id="voice-actor-add"
+              name="voice_actor"
+              list="voice-actor-options"
+              maxlength="100"
+              autocomplete="off"
+              placeholder="名前を入力"
+              data-suggest="voice_actor"
+            />
+          </fieldset>
+
+          <fieldset>
+            <legend>年齢区分</legend>
+            <div class="checks">
+              {AGE_CATEGORIES.map(age => (
+                <span>
+                  <input
+                    type="checkbox"
+                    id={`age-${age}`}
+                    name="age"
+                    value={age}
+                    checked={search.age?.includes(age)}
+                  />
+                  <label for={`age-${age}`}>{AGE_LABELS[age]}</label>
+                </span>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>
+              <a href={DOONROOM_URL} target="_blank" rel="noopener">
+                同人音声の部屋<span class="visually-hidden">（新しいタブで開きます）</span>
+              </a>
+              のレビュー記事
+            </legend>
+            <div class="checks">
+              <span>
+                <input
+                  type="checkbox"
+                  id="reviewed"
+                  name="reviewed"
+                  checked={search.reviewed === true}
+                />
+                <label for="reviewed">レビューがある作品だけ</label>
+              </span>
+            </div>
+            <label for="review-q" class="visually-hidden">
+              レビュー記事に含む語
+            </label>
+            <input
+              type="search"
+              id="review-q"
+              name="review_q"
+              value={search.review_q ?? typed('review_q')}
+              maxlength={LIMITS.query}
+              pattern={TERMS_PATTERN}
+              title={TERMS_TITLE}
+              placeholder="記事に含む語（例: ささやき）"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="review-q-hint"
+            />
+            <p id="review-q-hint" class="hint muted">
+              タグ・プレイ・本文から検索します
+            </p>
+          </fieldset>
+
+          <fieldset>
+            <legend>
+              <a href={DOONROOM_URL} target="_blank" rel="noopener">
+                同人音声の部屋<span class="visually-hidden">（新しいタブで開きます）</span>
+              </a>
+              の点数
+            </legend>
+            <div class="range">
+              <label for="min-review-rating" class="visually-hidden">
+                下限
+              </label>
+              <select id="min-review-rating" name="min_review_rating">
+                <option value="">下限なし</option>
+                {RATINGS.map(n => (
+                  <option value={n} selected={n === search.min_review_rating}>
+                    {n} 点
+                  </option>
+                ))}
+              </select>
+              〜
+              <label for="max-review-rating" class="visually-hidden">
+                上限
+              </label>
+              <select id="max-review-rating" name="max_review_rating">
+                <option value="">上限なし</option>
+                {RATINGS.map(n => (
+                  <option value={n} selected={n === search.max_review_rating}>
+                    {n} 点
+                  </option>
+                ))}
+              </select>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>価格（円）</legend>
+            <div class="range">
+              <label for="min-price" class="visually-hidden">
+                下限
+              </label>
+              <input
+                type="number"
+                id="min-price"
+                name="min_price"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                value={search.min_price}
+                placeholder="下限"
+              />
+              〜
+              <label for="max-price" class="visually-hidden">
+                上限
+              </label>
+              <input
+                type="number"
+                id="max-price"
+                name="max_price"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                value={search.max_price}
+                placeholder="上限"
+              />
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>発売日</legend>
+            <div class="range">
+              <label for="released-from" class="visually-hidden">
+                この日から
+              </label>
+              <input
+                type="date"
+                id="released-from"
+                name="released_from"
+                value={search.released_from}
+              />
+              〜
+              <label for="released-to" class="visually-hidden">
+                この日まで
+              </label>
+              <input type="date" id="released-to" name="released_to" value={search.released_to} />
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="per-page">表示件数</label>
+            <select id="per-page" name="per_page">
+              {PER_PAGE_OPTIONS.map(n => (
+                <option value={n} selected={n === search.per_page}>
+                  {n} 件
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </details>
+
+      <div class="actions">
+        <div class="field">
+          <label for="sort">並び順</label>
+          <select id="sort" name="sort">
+            {SORTS.map(sort => (
+              <option value={sort} selected={sort === search.sort}>
+                {SORT_LABELS[sort]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="submit">検索</button>
+      </div>
+    </form>
+  </search>
+
+  <datalist
+    id="genre-options"
+    data-complete={String(genreOptions.total <= genreOptions.items.length)}>
+    {genreOptions.items.map(genre => (
+      <option value={genre.name}>{formatNumber(genre.count)} 作品</option>
+    ))}
+  </datalist>
+  <datalist id="voice-actor-options">
+    {facets?.voice_actors.map(actor => (
+      <option value={actor.name}>{formatNumber(actor.count)} 作品</option>
+    ))}
+  </datalist>
+
+  {!parsed.success && (
+    <div class="error" role="alert">
+      <h2>検索条件を読み取れませんでした</h2>
+      <ul>
+        {parsed.error.issues.map(issue => (
+          <li>
+            <code>{issue.path.join('.')}</code>: {issue.message}
+          </li>
+        ))}
+      </ul>
+      <p>
+        <a href="/">条件をすべて外す</a>
+      </p>
+    </div>
+  )}
+
+  {refused && (
+    <div class="error" role="alert">
+      <h2>検索の回数が多すぎます</h2>
+      <p>{SEARCH_RATE.period} 秒ほど待ってから、もう一度検索してください。</p>
+    </div>
+  )}
+
+  {result && facets && (
+    <div class="layout">
+      <aside class="facets" aria-labelledby="facets-heading">
+        <h2 id="facets-heading" class="visually-hidden">
+          絞り込み候補
+        </h2>
+        {facets.sampled && <p class="hint muted">新しい {formatNumber(facets.works)} 件から集計</p>}
+        {facets.genres.length > 0 && (
+          <section aria-labelledby="facet-genres">
+            <h3 id="facet-genres">{filtered ? 'この結果に多いタグ' : '人気のタグ'}</h3>
+            <ul>
+              {facets.genres.map(genre => (
+                <li>
+                  <a href={withValue(params, 'genre', genre.name)}>
+                    {genre.name}
+                    <span class="count">{formatNumber(genre.count)}</span>
+                  </a>
+                  <a class="exclude" href={withValue(params, 'exclude_genre', genre.name)}>
+                    −<span class="visually-hidden">（{genre.name} を除外）</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {facets.voice_actors.length > 0 && (
+          <section aria-labelledby="facet-voice-actors">
+            <h3 id="facet-voice-actors">{filtered ? 'この結果に多い声優' : '出演作の多い声優'}</h3>
+            <ul>
+              {facets.voice_actors.map(actor => (
+                <li>
+                  <a href={withValue(params, 'voice_actor', actor.name)}>
+                    {actor.name}
+                    <span class="count">{formatNumber(actor.count)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {facets.circles.length > 0 && (
+          <section aria-labelledby="facet-circles">
+            <h3 id="facet-circles">{filtered ? 'この結果に多いサークル' : '作品の多いサークル'}</h3>
+            <ul>
+              {facets.circles.map(circle => (
+                <li>
+                  <a href={withValue(params, 'maker_id', circle.maker_id)}>
+                    {circle.name}
+                    <span class="count">{formatNumber(circle.count)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </aside>
+
+      <section class="results" aria-labelledby="results-heading">
+        <div class="results-head">
+          <h2 id="results-heading" class="summary">
+            {result.total > 0 ? (
+              <>
+                {formatNumber(result.total)} 件{result.capped && '以上'}
+                {result.items.length > 0 && (
+                  <span class="muted">
+                    （{formatNumber(first)}〜{formatNumber(last)} 件目）
+                  </span>
+                )}
+              </>
+            ) : (
+              '該当する作品はありません'
+            )}
+          </h2>
+          {result.items.length > 0 && (
+            <div class="view-toggle" role="group" aria-label="表示形式" hidden>
+              <button type="button" data-view="grid" aria-pressed="true">
+                グリッド
+              </button>
+              <button type="button" data-view="list" aria-pressed="false">
+                リスト
+              </button>
+            </div>
+          )}
+        </div>
+        {result.total > 0 && result.items.length === 0 && (
+          <p>
+            このページには作品がありません。<a href={withPage(params, 1)}>最初のページへ</a>
+          </p>
+        )}
+        <div class="grid">
+          {result.items.map((work, i) => (
+            <WorkCard work={work} priority={i === 0} />
+          ))}
+        </div>
+        <Pagination params={params} page={result.page} pages={result.pages} />
+        {result.items.length > 0 && (
+          <p class="page-range muted">
+            {`${formatNumber(result.total)} 件${result.capped ? '以上' : ''}中 ${formatNumber(first)}～${formatNumber(last)} 件目`}
+          </p>
+        )}
+      </section>
+    </div>
+  )}
+</Base>
+
+<script>
+  import { DEFAULT_SORT } from '../server/constants'
+
+  // Leaves blank fields, defaults and repeated values (a tag added again) out
+  // of the URL
+  const DEFAULTS: Record<string, string> = { sort: DEFAULT_SORT, genre_mode: 'and', per_page: '20' }
+  const form = document.querySelector<HTMLFormElement>('#search-form')
+  form?.addEventListener('formdata', event => {
+    const entries = [...event.formData]
+    for (const name of new Set(entries.map(([key]) => key))) event.formData.delete(name)
+    const added = new Set<string>()
+    for (const [key, value] of entries) {
+      if (typeof value !== 'string' || value.trim() === '' || DEFAULTS[key] === value) continue
+      const entry = JSON.stringify([key, value.trim()])
+      if (added.has(entry)) continue
+      added.add(entry)
+      event.formData.append(key, value)
+    }
+  })
+
+  // A tag field holds one of the suggestions when they are every tag: another
+  // value would find nothing, so the form is not sent with it. This runs before
+  // the listener below, which sends the form once a suggestion is picked.
+  for (const field of form?.querySelectorAll<HTMLInputElement>('input[list]') ?? []) {
+    const options = field.list
+    if (options?.dataset.complete !== 'true') continue
+    const check = () => {
+      const value = field.value.trim()
+      const known = value === '' || Array.from(options.options).some(o => o.value === value)
+      field.setCustomValidity(known ? '' : '候補にあるタグを選んでください')
+    }
+    field.addEventListener('input', check)
+    check()
+  }
+
+  // Picking a suggestion adds it at once, as the facet links do. Typing, by
+  // key or IME, still waits for Enter or the search button.
+  for (const field of form?.querySelectorAll<HTMLInputElement>('input[list]') ?? []) {
+    field.addEventListener('input', event => {
+      if (event instanceof InputEvent && event.inputType !== 'insertReplacementText') return
+      const options = field.list?.options ?? []
+      if (Array.from(options).some(option => option.value === field.value)) form?.requestSubmit()
+    })
+  }
+
+  // Shows the results in a grid or a list, remembered in this browser. The
+  // inline script at the top of the page applies the remembered view.
+  const VIEW_KEY = 'drdb-view'
+  const toggle = document.querySelector<HTMLElement>('.view-toggle')
+  if (toggle) {
+    const buttons = toggle.querySelectorAll<HTMLButtonElement>('button[data-view]')
+    const show = (view: string) => {
+      if (view === 'list') document.documentElement.dataset.view = 'list'
+      else delete document.documentElement.dataset.view
+      for (const button of buttons) {
+        button.setAttribute('aria-pressed', String(button.dataset.view === view))
+      }
+    }
+    show(document.documentElement.dataset.view ?? 'grid')
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        const view = button.dataset.view ?? 'grid'
+        show(view)
+        try {
+          localStorage.setItem(VIEW_KEY, view)
+        } catch {
+          // Storage can be off: the view still changes, but is not kept
+        }
+      })
+    }
+    toggle.hidden = false
+  }
+
+  // Suggests voice actors by name as they are typed
+  const input = document.querySelector<HTMLInputElement>('[data-suggest="voice_actor"]')
+  const list = input?.list
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let controller: AbortController | undefined
+  input?.addEventListener('input', () => {
+    clearTimeout(timer)
+    const q = input.value.trim()
+    if (!q || !list) return
+    timer = setTimeout(async () => {
+      controller?.abort()
+      controller = new AbortController()
+      try {
+        const query = new URLSearchParams({ role: 'voice_actor', q, limit: '20' })
+        const response = await fetch(`/api/creators?${query}`, { signal: controller.signal })
+        if (!response.ok) return
+        const { items } = (await response.json()) as { items: { name: string; count: number }[] }
+        list.replaceChildren(
+          ...items.map(item => {
+            const option = document.createElement('option')
+            option.value = item.name
+            option.textContent = `${item.count.toLocaleString('ja-JP')} 作品`
+            return option
+          }),
+        )
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+      }
+    }, 200)
+  })
+</script>
+
+<style>
+  .search-form {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .field label,
+  legend {
+    font-weight: 600;
+  }
+
+  fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    margin-block-end: 0.5rem;
+  }
+
+  .tags {
+    grid-template-columns: 1fr;
+    align-items: center;
+  }
+
+  @media (width >= 48rem) {
+    .tags {
+      grid-template-columns: minmax(12rem, 24rem) auto 1fr;
+      column-gap: 1rem;
+    }
+
+    .tags .chips,
+    .tags .hint {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .add {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .modes,
+  .checks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+  }
+
+  .modes label,
+  .checks label {
+    display: inline-block;
+    padding-block: 0.5rem;
+    margin-inline-start: 0.25rem;
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+
+  /* Collapsed fields are left out of rendering rather than skipped by
+     content-visibility (the browser's default). That way their labels keep
+     their text for innerText, which the dev toolbar's label audit reads. */
+  .advanced:not([open])::details-content {
+    display: none;
+  }
+
+  .advanced summary {
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .advanced-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1.25rem 2rem;
+    padding-block: 0.5rem;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .range {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* A percentage width lets the inputs shrink below their default size */
+  .range input,
+  .range select {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  .error {
+    margin-block: 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 2px solid var(--exclude-text);
+    border-radius: var(--radius);
+    background: var(--exclude);
+  }
+
+  .error h2 {
+    margin-block-start: 0;
+    font-size: 1.125rem;
+  }
+
+  /* minmax(0, …): the facet rows scroll instead of widening the column */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    margin-block-start: 1.5rem;
+  }
+
+  @media (width >= 64rem) {
+    .layout {
+      grid-template-columns: 15rem minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
+  .facets h3 {
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .facets section + section {
+    margin-block-start: 1.25rem;
+  }
+
+  /* The containing block of the hidden labels inside, so that a scrolling
+     row clips them rather than the page growing wider to hold them */
+  .facets ul {
+    position: relative;
+    display: flex;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* One scrolling row per facet on narrow screens, a wrapped list beside the results on wide ones */
+  @media (width < 64rem) {
+    .facets ul {
+      overflow-x: auto;
+      padding-block-end: 0.5rem;
+      scrollbar-width: thin;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .facets ul {
+      flex-wrap: wrap;
+    }
+  }
+
+  .facets li {
+    display: flex;
+    flex: none;
+    border-radius: 999px;
+    background: var(--chip);
+    font-size: 0.875rem;
+  }
+
+  .facets li a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    padding: 0.125rem 0.625rem;
+    color: var(--chip-text);
+    text-decoration: none;
+  }
+
+  .facets li a:hover {
+    text-decoration: underline;
+  }
+
+  .facets .count {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  .facets a.exclude {
+    padding-inline: 0.5rem 0.75rem;
+    border-inline-start: 1px solid var(--border);
+    color: var(--exclude-text);
+    font-weight: 700;
+  }
+
+  .results-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-block-end: 1rem;
+  }
+
+  .summary {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  .view-toggle:not([hidden]) {
+    display: flex;
+  }
+
+  .view-toggle button {
+    min-height: 2.75rem;
+    padding: 0.25rem 0.875rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: inherit;
+    cursor: pointer;
+
+    &:first-child {
+      border-start-start-radius: var(--radius);
+      border-end-start-radius: var(--radius);
+    }
+
+    &:last-child {
+      margin-inline-start: -1px;
+      border-start-end-radius: var(--radius);
+      border-end-end-radius: var(--radius);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+  }
+
+  .page-range {
+    margin: 1rem 0 0;
+    text-align: center;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+  }
+
+  /* The list view: one work a row (WorkCard lays itself out for it) */
+  :global(html[data-view='list']) .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+</style>
