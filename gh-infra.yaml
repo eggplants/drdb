@@ -6,7 +6,7 @@ metadata:
 spec:
   description: A search site for doujin voice works on DLsite / DLsite 同人音声作品検索サイト
   homepage: https://drdb.egpl.dev/
-  visibility: private
+  visibility: public
   archived: false
   topics:
     - affiliate

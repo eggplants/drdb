@@ -3,13 +3,15 @@ import { env } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { cache } from 'hono/cache'
 import { secureHeaders } from 'hono/secure-headers'
+import { ageSetting } from './server/age-setting'
 import { createApi } from './server/api'
 import { db, searchLimiter } from './server/context'
 
 /**
  * The Worker's request handler (Astro advanced routing): the JSON API under
- * /api, with its OpenAPI document and Swagger UI in development only, then
- * Astro's own pipeline for the pages.
+ * /api, with its OpenAPI document and Swagger UI in development only, the
+ * header's form of age categories at /age, then Astro's own pipeline for the
+ * pages.
  *
  * The Cloudflare adapter calls this with the request alone, so bindings come
  * from `cloudflare:workers` rather than Hono's `c.env`, and `c.executionCtx`
@@ -33,6 +35,8 @@ if (import.meta.env.PROD) {
 }
 
 app.route('/api', createApi(db, { docs: import.meta.env.DEV, limiter: searchLimiter }))
+
+app.route('/age', ageSetting)
 
 app.use(astro())
 

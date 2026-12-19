@@ -131,6 +131,26 @@ main {
   font-size: 0.875rem;
 }
 
+/* The age categories: beside the brand, or under it on a narrow screen */
+.age-setting,
+.age-setting .choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.age-setting .label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.age-setting label {
+  display: inline-block;
+  padding-block: 0.5rem;
+  margin-inline-start: 0.25rem;
+}
+
 .site-header nav ul {
   display: flex;
   gap: 1rem;

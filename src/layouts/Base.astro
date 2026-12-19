@@ -1,5 +1,7 @@
 ---
 import '../styles/global.css'
+import { AGE_COOKIE, savedAges } from '../server/age-setting'
+import { AGE_CATEGORIES, AGE_LABELS } from '../server/constants'
 
 interface Props {
   title?: string
@@ -17,6 +19,15 @@ const fullTitle = title ? `${title} | drdb` : 'drdb: 同人音声作品データ
 // Shared links name the public site, whatever host served the page
 const pageUrl = new URL(`${Astro.url.pathname}${Astro.url.search}`, Astro.site)
 const imageUrl = new URL('/og-image.png', Astro.site)
+
+const ages = savedAges(Astro.cookies.get(AGE_COOKIE)?.value)
+// One category is always chosen, so the box of the only one cannot be unchecked
+const only = ages.length === 1 ? ages[0] : undefined
+// Where the form of the age categories returns to: this page, from the first
+// page of its results, which the categories change
+const here = new URL(Astro.url)
+here.searchParams.delete('page')
+const back = `${here.pathname}${here.search}`
 ---
 
 <!doctype html>
@@ -53,6 +64,36 @@ const imageUrl = new URL('/og-image.png', Astro.site)
         </a>
         <span class="tagline">同人音声作品データベース</span>
       </p>
+      {/* Saved in a cookie by /age (src/server/age-setting.ts), which returns here */}
+      <form class="age-setting" method="post" action="/age" autocomplete="off">
+        <input type="hidden" name="back" value={back} />
+        <div class="choices" role="group" aria-labelledby="age-setting-label">
+          <span id="age-setting-label" class="label">
+            年齢区分
+          </span>
+          {AGE_CATEGORIES.map(age => (
+            <span>
+              <input
+                type="checkbox"
+                id={`age-${age}`}
+                name="age"
+                value={age}
+                checked={ages.includes(age)}
+                disabled={age === only}
+              />
+              {/* A disabled box is not sent: this sends its category with the others */}
+              {age === only && <input type="hidden" name="age" value={age} />}
+              <label for={`age-${age}`}>{AGE_LABELS[age]}</label>
+            </span>
+          ))}
+        </div>
+        <p id="age-setting-hint" hidden>
+          変更するとすぐに保存して、ページを読み込み直します
+        </p>
+        <noscript>
+          <button type="submit">適用</button>
+        </noscript>
+      </form>
       {
         // The API's documents are served in development only (src/fetch.ts)
         import.meta.env.DEV && (
@@ -80,5 +121,18 @@ const imageUrl = new URL('/og-image.png', Astro.site)
         </a>
       </p>
     </footer>
+    <script>
+      // Saves the age categories as soon as one changes: without scripts, the
+      // form has a button instead. The page disables the box of the only one
+      // chosen. Should the last of several be unchecked before the page has
+      // come back, it is checked again: none would be saved as the default
+      // (`age-setting.ts`).
+      const form = document.querySelector<HTMLFormElement>('.age-setting')
+      form?.querySelector('.choices')?.setAttribute('aria-describedby', 'age-setting-hint')
+      form?.addEventListener('change', event => {
+        if (new FormData(form).has('age')) form.requestSubmit()
+        else if (event.target instanceof HTMLInputElement) event.target.checked = true
+      })
+    </script>
   </body>
 </html>

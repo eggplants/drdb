@@ -1,10 +1,12 @@
 /**
- * The search page keeps its whole state in the query string, so every link
- * that refines a search is the current URL with one value changed.
+ * The search page keeps its state in the query string, so every link that
+ * refines a search is the current URL with one value changed. The age
+ * categories alone are not there: a cookie keeps them for every search
+ * (`src/server/age-setting.ts`).
  */
 
 /** Query keys that hold lists (`?genre=a&genre=b`). */
-const LIST_KEYS = new Set(['genre', 'exclude_genre', 'voice_actor', 'age'])
+const LIST_KEYS = new Set(['genre', 'exclude_genre', 'voice_actor'])
 
 /** `URLSearchParams` as the object the zod query schemas take. */
 export function toQueryObject(params: URLSearchParams): Record<string, string | string[]> {

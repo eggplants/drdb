@@ -4,9 +4,8 @@ import WorkCard from '../components/WorkCard.astro'
 import Base from '../layouts/Base.astro'
 import { formatNumber } from '../lib/format'
 import { toQueryObject, withPage, withValue, withoutValue } from '../lib/search-params'
+import { AGE_COOKIE, savedAges } from '../server/age-setting'
 import {
-  AGE_CATEGORIES,
-  AGE_LABELS,
   LIMITS,
   REVIEW_RATING,
   SEARCH_CAPS,
@@ -30,7 +29,10 @@ const RATINGS = Array.from(
 )
 
 const params = Astro.url.searchParams
-const parsed = WorkSearchQuery.safeParse(toQueryObject(params))
+// The age categories are those of the header's form (`Base.astro`), kept in a
+// cookie: an `age` in the query string is not read
+const age = savedAges(Astro.cookies.get(AGE_COOKIE)?.value)
+const parsed = WorkSearchQuery.safeParse({ ...toQueryObject(params), age })
 if (!parsed.success) Astro.response.status = 400
 const search = parsed.success ? parsed.data : WorkSearchQuery.parse({})
 /** What was typed into a field, kept in the form when the search was refused. */
@@ -57,11 +59,11 @@ const [result, facets, genreOptions] = await Promise.all([
   listGenres(database, { limit: LIMITS.list }),
 ])
 
-const filtered = !isEmptyFilter(search)
+// Whether the search has a condition of its own, besides the age categories
+const filtered = !isEmptyFilter({ ...search, age: undefined })
 const advanced =
   (search.exclude_genre?.length ?? 0) > 0 ||
   (search.voice_actor?.length ?? 0) > 0 ||
-  (search.age?.length ?? 0) > 0 ||
   search.min_price !== undefined ||
   search.max_price !== undefined ||
   search.released_from !== undefined ||
@@ -239,24 +241,6 @@ const last = result ? first + result.items.length - 1 : 0
               placeholder="名前を入力"
               data-suggest="voice_actor"
             />
-          </fieldset>
-
-          <fieldset>
-            <legend>年齢区分</legend>
-            <div class="checks">
-              {AGE_CATEGORIES.map(age => (
-                <span>
-                  <input
-                    type="checkbox"
-                    id={`age-${age}`}
-                    name="age"
-                    value={age}
-                    checked={search.age?.includes(age)}
-                  />
-                  <label for={`age-${age}`}>{AGE_LABELS[age]}</label>
-                </span>
-              ))}
-            </div>
           </fieldset>
 
           <fieldset>
