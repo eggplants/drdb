@@ -1,4 +1,4 @@
-# drdb
+# <img src="./public/og-image.png" alt="logo" width="48" align="top"> <ins>drdb</ins>
 
 [![CI](https://github.com/eggplants/drdb/actions/workflows/ci.yml/badge.svg)](https://github.com/eggplants/drdb/actions/workflows/ci.yml)
 
