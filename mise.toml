@@ -18,7 +18,11 @@ _.file = ".env"
 
 [tasks.install]
 description = "Install dependencies"
-run = "bun install --frozen-lockfile"
+run = [
+  "bun install --frozen-lockfile",
+  "mise generate git-pre-commit -w",
+  "gh extension install babarot/gh-infra",
+]
 
 [tasks.typegen]
 description = "Generate the Worker's types (bindings and runtime) from cloudflare.config.ts, and Astro's"

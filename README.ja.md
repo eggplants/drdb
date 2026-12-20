@@ -55,9 +55,8 @@ $EDITOR cloudflare.config.ts
 # https://dash.cloudflare.com/?to=/:account/settings/api-tokens
 gh secret set CLOUDFLARE_API_TOKEN
 $EDITOR mise.toml     # env.CLOUDFLARE_ACCOUNT_ID
-$EDITOR gh-infra.yaml # variables[name=CLOUDFLARE_ACCOUNT_ID].value
-gh extension install babarot/gh-infra
-gh apply
+$EDITOR gh-infra.yaml # variables[name=DEPLOY_REPOSITORY].value
+gh infra apply
 
 # データ投入しデプロイ
 mise run db:import

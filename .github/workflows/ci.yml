@@ -8,8 +8,6 @@ on:
 
 permissions: {}
 
-# Superseded pull request runs are cancelled; a push to main runs to the end,
-# so that a deploy is never cut short
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -30,8 +28,7 @@ jobs:
 
   deploy:
     needs: ci
-    # Set the repository variable CLOUDFLARE_ACCOUNT_ID to turn deploys on
-    if: github.event_name == 'push' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    if: github.event_name == 'push' && github.repository == vars.DEPLOY_REPOSITORY
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -47,5 +44,4 @@ jobs:
       - run: mise run install
       - run: mise run deploy
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -1,6 +1,5 @@
 name: Refresh data
 
-# dojinvoice_db and doonroom_db publish new snapshots on the 1st of each month
 on:
   schedule:
     - cron: '0 3 2 * *'
@@ -14,7 +13,7 @@ concurrency:
 
 jobs:
   refresh:
-    if: vars.CLOUDFLARE_ACCOUNT_ID != ''
+    if: github.repository == vars.DEPLOY_REPOSITORY
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -28,5 +27,4 @@ jobs:
       - run: mise run db:fetch
       - run: mise run db:import
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

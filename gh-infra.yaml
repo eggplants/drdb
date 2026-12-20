@@ -82,8 +82,8 @@ spec:
     secret_scanning: false
     secret_scanning_push_protection: false
   variables:
-    - name: CLOUDFLARE_ACCOUNT_ID
-      value: c366607138eaf26251e3ffe59a059dec
+    - name: DEPLOY_REPOSITORY
+      value: eggplants/drdb
   actions:
     enabled: true
     allowed_actions: all
