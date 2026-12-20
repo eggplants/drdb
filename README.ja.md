@@ -51,18 +51,17 @@ cf auth login
 cf d1 create --name drdb
 $EDITOR cloudflare.config.ts
 
-# CLOUDFLARE_ACCOUNT_ID を更新
-cp .env.example .env
-$EDITOR .env
+# Workers Script / D1 の Edit 権限を持つアカウント API トークンを発行
+# https://dash.cloudflare.com/?to=/:account/settings/api-tokens
+gh secret set CLOUDFLARE_API_TOKEN
+$EDITOR mise.toml     # env.CLOUDFLARE_ACCOUNT_ID
+$EDITOR gh-infra.yaml # variables[name=CLOUDFLARE_ACCOUNT_ID].value
+gh extension install babarot/gh-infra
+gh apply
 
 # データ投入しデプロイ
 mise run db:import
 mise run deploy
-
-# Workers Script / D1 の Edit 権限を持つアカウント API トークンを発行
-# https://dash.cloudflare.com/?to=/:account/settings/api-tokens
-gh secret set CLOUDFLARE_API_TOKEN
-gh variable set CLOUDFLARE_ACCOUNT_ID --body <アカウントID>
 ```
 
 ## ライセンス

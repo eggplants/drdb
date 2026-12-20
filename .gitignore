@@ -2,10 +2,9 @@
 node_modules
 dist
 .astro
-# Build output, generated types (`cf workers types`) and local D1 state
 .cloudflare
 
-# Database snapshot and serving tables (`mise run db:build`)
+# Database snapshot and serving tables
 .data
 *.db
 *.db-shm
@@ -14,6 +13,7 @@ dist
 
 # Logs
 *.log
+coverage/
 
 # Editor directories and files
 .vscode/*
@@ -22,13 +22,6 @@ dist
 .DS_Store
 *.swp
 
-# Environment
-.env
-.env.*
-!.env.example
-
 # AI agent worktrees and APM's package cache
 .claude/worktrees/
 apm_modules/
-
-coverage/

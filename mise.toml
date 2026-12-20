@@ -11,6 +11,8 @@ node = "24"
 pinact = "latest"
 
 [env]
+# https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/#copy-your-account-id
+CLOUDFLARE_ACCOUNT_ID = "c366607138eaf26251e3ffe59a059dec"
 CLAUDECODE = "1"
 _.file = ".env"
 

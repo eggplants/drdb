@@ -53,18 +53,17 @@ cf auth login
 cf d1 create --name drdb
 $EDITOR cloudflare.config.ts
 
-# Update CLOUDFLARE_ACCOUNT_ID
-cp .env.example .env
-$EDITOR .env
+# Create an account API token with Edit permission for Workers Scripts and D1
+# https://dash.cloudflare.com/?to=/:account/settings/api-tokens
+gh secret set CLOUDFLARE_API_TOKEN
+$EDITOR mise.toml     # env.CLOUDFLARE_ACCOUNT_ID
+$EDITOR gh-infra.yaml # variables[name=CLOUDFLARE_ACCOUNT_ID].value
+gh extension install babarot/gh-infra
+gh apply
 
 # Load the data and deploy
 mise run db:import
 mise run deploy
-
-# Create an account API token with Edit permission for Workers Scripts and D1
-# https://dash.cloudflare.com/?to=/:account/settings/api-tokens
-gh secret set CLOUDFLARE_API_TOKEN
-gh variable set CLOUDFLARE_ACCOUNT_ID --body <account ID>
 ```
 
 ## License
