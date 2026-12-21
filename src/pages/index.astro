@@ -441,7 +441,6 @@ const last = result ? first + result.items.length - 1 : 0
         <h2 id="facets-heading" class="visually-hidden">
           絞り込み候補
         </h2>
-        {facets.sampled && <p class="hint muted">新しい {formatNumber(facets.works)} 件から集計</p>}
         {facets.genres.length > 0 && (
           <section aria-labelledby="facet-genres">
             <h3 id="facet-genres">{filtered ? 'この結果に多いタグ' : '人気のタグ'}</h3>
