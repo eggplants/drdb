@@ -496,7 +496,7 @@ const last = result ? first + result.items.length - 1 : 0
           <h2 id="results-heading" class="summary">
             {result.total > 0 ? (
               <>
-                {formatNumber(result.total)} 件{result.capped && '以上'}
+                {`${formatNumber(result.total)}${result.capped ? '+' : ''} 件`}
                 {result.items.length > 0 && (
                   <span class="muted">
                     （{formatNumber(first)}〜{formatNumber(last)} 件目）
@@ -531,7 +531,7 @@ const last = result ? first + result.items.length - 1 : 0
         <Pagination params={params} page={result.page} pages={result.pages} />
         {result.items.length > 0 && (
           <p class="page-range muted">
-            {`${formatNumber(result.total)} 件${result.capped ? '以上' : ''}中 ${formatNumber(first)}～${formatNumber(last)} 件目`}
+            {`${formatNumber(result.total)}${result.capped ? '+' : ''} 件中 ${formatNumber(first)}～${formatNumber(last)} 件目`}
           </p>
         )}
       </section>
