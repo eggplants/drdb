@@ -15,8 +15,6 @@ A search site for doujin voice works on [DLsite](https://www.dlsite.com)
 curl 'https://drdb.egpl.dev/api/works?genre=ASMR&genre=耳かき&exclude_genre=中出し&sort=downloads'
 ```
 
-Genres are DLsite's tags, in Japanese.
-
 | Endpoint                                           | Description                                                    |
 | -------------------------------------------------- | -------------------------------------------------------------- |
 | `GET /api/works`                                   | Search works                                                   |
