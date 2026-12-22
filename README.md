@@ -4,7 +4,7 @@
 
 English | [日本語](./README.ja.md)
 
-A search site for doujin voice works on DLsite
+A search site for doujin voice works on [DLsite](https://www.dlsite.com)
 
 - Site: <https://drdb.egpl.dev/>
 - API docs (development): <http://localhost:4321/api/docs>
@@ -69,4 +69,4 @@ mise run deploy
 
 [MIT](./LICENSE)
 
-The rights to the information and images of the works belong to their circles and [DLsite](https://www.dlsite.com).
+The rights to the information and images of the works belong to their circles and DLsite.
