@@ -4,7 +4,7 @@
 
 [English](./README.md) | 日本語
 
-DLsite 同人音声作品検索サイト
+[DLsite](https://www.dlsite.com) 同人音声作品検索サイト
 
 - サイト: <https://drdb.egpl.dev/>
 - 開発環境 API Doc: <http://localhost:4321/api/docs>
@@ -67,4 +67,4 @@ mise run deploy
 
 [MIT](./LICENSE)
 
-作品情報と画像の権利は各サークルと [DLsite](https://www.dlsite.com) に帰属する。
+作品情報と画像の権利は各サークルと DLsite に帰属する。
