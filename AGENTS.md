@@ -54,4 +54,4 @@ Skills (`.claude/skills/`) and MCP servers (`.mcp.json`) come from `apm.yml` thr
 
 ## Workflows
 
-Run `mise run ghalint` after changing `.github/workflows`: it enforces job-level permissions, `timeout-minutes` and `persist-credentials: false`. Pin actions with `mise run pin`.
+Run `mise run ghalint` after changing `.github/workflows`: it enforces job-level permissions, `timeout-minutes` and `persist-credentials: false`. Pin actions with `pinact run -u --min-age 7`.

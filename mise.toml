@@ -8,7 +8,6 @@ ghalint = "1.6.0"
 "github:microsoft/apm" = "1.0.1"
 node = "26"
 "npm:cf" = "1"
-pinact = "5.0.2"
 
 [env]
 # https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/#copy-your-account-id
@@ -65,10 +64,6 @@ run = "bun run knip"
 [tasks.ghalint]
 description = "Lint the GitHub Actions workflows"
 run = "ghalint run"
-
-[tasks.pin]
-description = "Pin GitHub Actions to commit SHAs"
-run = "pinact run -u -min-age 7"
 
 [tasks."apm:sync"]
 description = "Deploy the skills and MCP servers in apm.yml, updating apm.lock.yaml"
