@@ -8,9 +8,6 @@ ghalint = "1.6.0"
 "github:microsoft/apm" = "1.0.1"
 node = "26"
 "npm:cf" = "1"
-# https://github.com/yarnpkg/berry/issues/7182
-"npm:renovate".version = "45.53.0" # [skip ci]
-"npm:renovate".trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] # [skip ci]
 pinact = "5.0.2"
 
 [env]
@@ -151,13 +148,3 @@ run = '''
 set -euo pipefail
 CLOUDFLARE_API_TOKEN="$(scripts/cf-token.sh)" cf deploy
 '''
-
-[tasks.renovate-validate]
-description = "Validate .github/renovate.json"
-run = "renovate-config-validator --strict"
-env = { RENOVATE_X_IGNORE_RE2 = "true" }
-
-[tasks.renovate-dry-run]
-description = "Report what Renovate would raise, changing nothing"
-run = "renovate --platform=local --report-type=logging"
-env = { RENOVATE_X_IGNORE_RE2 = "true" }

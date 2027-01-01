@@ -9,9 +9,6 @@ mise run db:fetch       # download the dojinvoice_db snapshot into .data/
 mise run db:seed-local  # build the serving tables and load them into local D1
 mise run pre-commit     # format, then lint, type check, knip, ghalint, tests
 mise run ci             # the same checks without changing files, plus a build
-
-mise run renovate-validate  # check .github/renovate.json
-mise run renovate-dry-run   # report what Renovate would raise, changing nothing
 ```
 
 Renovate (`.github/renovate.json`) raises the action digests and the tools in `mise.toml` once a month, and refreshes `bun.lock` then; a range in `package.json` changes only when a release falls outside it. It leaves a tool set to `latest` alone, so `mise.toml` names a version for each.
