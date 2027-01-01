@@ -1,0 +1,7 @@
+{
+  // The configuration of `check`. The content mapper is not in tsconfig.json:
+  // oxlint-tsgolint reads that file, refuses a content mapper without
+  // --runExternalCode and has no way to be given the flag.
+  "extends": "./tsconfig.json",
+  "contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }]
+}

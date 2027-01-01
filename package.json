@@ -8,7 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "typegen": "cf workers types && astro sync",
-    "check": "tsc --noEmit --runExternalCode",
+    "check": "tsc --project tsconfig.check.json --noEmit --runExternalCode",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",

@@ -11,6 +11,5 @@
     "noUncheckedIndexedAccess": true
   },
   "include": [".astro/types.d.ts", ".cloudflare/types/index.d.ts", "**/*"],
-  "exclude": ["dist", "node_modules", ".cloudflare/output"],
-  "contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }]
+  "exclude": ["dist", "node_modules", ".cloudflare/output"]
 }
